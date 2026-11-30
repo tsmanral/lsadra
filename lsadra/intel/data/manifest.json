@@ -1,26 +1,26 @@
 {
-  "built_at": "2026-11-18T12:38:57+00:00",
-  "file": "intel-20261118.sqlite",
+  "built_at": "2026-11-30T19:10:08+00:00",
+  "file": "intel-20261130.sqlite",
   "format": 1,
-  "sha256": "bef3289d2dbcbd00fdc00f773360c4909a3b880e4ff14912f5fa591dac95cd52",
-  "size": 1101824,
+  "sha256": "418ad5cc9738509d07e1e6eb87365c92250ea3222a5a6e3a7a3e9a82eb4eca9d",
+  "size": 1130496,
   "sources": [
     {
       "id": "cisa_kev",
       "license": "CC0-1.0",
       "name": "CISA Known Exploited Vulnerabilities",
-      "records": 1782,
-      "retrieved_at": "2026-11-18T12:38:57+00:00",
-      "upstream_sha256": "11ee3c54a8c3f112047bb0088763acd8d2d3513259a8d08b89a327e8a2ce7dee",
+      "records": 1808,
+      "retrieved_at": "2026-11-30T19:10:08+00:00",
+      "upstream_sha256": "05be4bfcfd70004c57756f02231e308e4273cd0c0ae513695c91bf45de483b3d",
       "url": "https://raw.githubusercontent.com/cisagov/kev-data/main/known_exploited_vulnerabilities.json",
-      "version": "2026.11.17"
+      "version": "2026.11.27"
     },
     {
       "id": "mitre_attack_enterprise",
       "license": "MITRE ATT&CK Terms of Use (royalty-free, attribution required)",
       "name": "MITRE ATT&CK Enterprise",
       "records": 706,
-      "retrieved_at": "2026-11-18T12:38:57+00:00",
+      "retrieved_at": "2026-11-30T19:10:08+00:00",
       "upstream_sha256": "539a843a7b53ed9749740b2123dddae3726b1a4831841c32aca740b011b910b5",
       "url": "https://raw.githubusercontent.com/mitre-attack/attack-stix-data/master/enterprise-attack/enterprise-attack-20.1.json",
       "version": "20.1"
