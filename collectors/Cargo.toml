@@ -25,7 +25,7 @@ keyring = { version = "3.6", default-features = false }
 roxmltree = "0.21"
 windows-sys = "0.61"
 tempfile = "3"
-jsonschema = { version = "0.61", default-features = false }
+jsonschema = { version = "0.63", default-features = false }
 
 [workspace.lints.rust]
 unsafe_op_in_unsafe_fn = "deny"
