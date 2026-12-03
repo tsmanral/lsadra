@@ -88,7 +88,7 @@ def test_unusual_parent_positive_and_negative() -> None:
 @pytest.mark.parametrize(
     ("path", "expected_writable", "expected_hidden", "expected_windows"),
     [
-        ("/tmp/payload.sh", 1, 0, 0),
+        ("/tmp/payload.sh", 1, 0, 0),  # noqa: S108 - attacker path under test, not a file we open
         (r"C:\Users\Public\agent.exe", 1, 0, 1),
         ("/home/alice.demo/.cache/runner", 1, 1, 0),
         ("/opt/app.demo/.hidden/worker", 0, 1, 0),
@@ -164,7 +164,7 @@ def test_explicit_attributes_override_inferred_signals() -> None:
 
 
 def test_artifact_path_is_truncated_to_512_chars() -> None:
-    long_path = "/tmp/" + ("a" * 600)
+    long_path = "/tmp/" + ("a" * 600)  # noqa: S108 - synthetic path, never opened
     signals = endpoint_signals("file_write", {"file_path": long_path})
 
     assert len(signals["artifact_path"]) == 512
