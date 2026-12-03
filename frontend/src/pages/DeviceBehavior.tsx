@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { getDevices, saveActiveDeviceFilter, deleteDevice, updateDeviceStatus, isTestUser } from '../services/api';
+import { apiDetail, type DeviceRecord } from '../services/responseTypes';
 import { Monitor, Server, Plus, CheckSquare, Square, Save, RotateCcw, Info, Power, PowerOff, Trash2 } from 'lucide-react';
 
 const OS_GROUPS: Record<string, { label: string; icon: React.ReactNode; color: string }> = {
@@ -15,7 +16,17 @@ const osGroup = (os: string) =>
   os?.toLowerCase().includes('ubuntu') || os?.toLowerCase().includes('centos') || os?.toLowerCase().includes('linux') || os?.toLowerCase().includes('syslog') ? 'Linux' :
   os?.toLowerCase().includes('zeek') || os?.toLowerCase().includes('network') ? 'Network' : 'Other';
 
-const SEED: any[] = [
+/** A device card as this page shows it. */
+interface ViewDevice {
+  device_id: string;
+  source_type: string;
+  ip_address: string;
+  is_active: boolean;
+  last_seen: string | null;
+  os_type: string;
+}
+
+const SEED: ViewDevice[] = [
   { device_id: '8a4be99a-200e-4511-a35c-264e0ce69aa8', source_type: 'Linux Syslog',     ip_address: '192.168.1.45', is_active: true, last_seen: new Date().toISOString(), os_type: 'Ubuntu 22.04 (Linux)' },
   { device_id: 'b997415c-9653-4f45-87bf-f4a84d936f76', source_type: 'Windows Event Log', ip_address: '10.0.0.12',    is_active: true, last_seen: new Date().toISOString(), os_type: 'Windows Server 2022' },
   { device_id: 'net-edge-001',                      source_type: 'Zeek Network',      ip_address: '172.16.0.1',   is_active: true, last_seen: new Date().toISOString(), os_type: 'Zeek Network OS' },
@@ -28,13 +39,15 @@ const SEED: any[] = [
 const DeviceBehavior = () => {
   const navigate = useNavigate();
   const isTest = isTestUser();
-  const [devices, setDevices]   = useState<any[]>([]); // Start empty, fill from API or SEED
+  const [devices, setDevices]   = useState<ViewDevice[]>([]); // Start empty, fill from API or SEED
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [activeGroup, setActiveGroup] = useState<string>('All');
   const [saved, setSaved]       = useState(false);
   const [showAdd, setShowAdd]   = useState(false);
   const [newForm, setNewForm]   = useState({ name:'', ip:'', os:'Windows', type:'Windows Event Log' });
   const [filterActive, setFilterActive] = useState(false);
+  // Reference time for the "last seen" labels, refreshed when the device list loads.
+  const [now, setNow] = useState(() => Date.now());
 
   useEffect(() => {
     const user = localStorage.getItem('sentinel_username') || 'anon';
@@ -42,11 +55,11 @@ const DeviceBehavior = () => {
     const saved = localStorage.getItem(key);
     
     getDevices().then(r => {
-      let currentDevices: any[] = [];
+      let currentDevices: ViewDevice[] = [];
       if (Array.isArray(r?.data) && r.data.length > 0) {
-        currentDevices = r.data.map((d: any) => ({
+        currentDevices = r.data.map((d: DeviceRecord): ViewDevice => ({
           // API rows are `devices` table rows: id, hostname, os_type, status, last_seen_at.
-          device_id: d.id || d.device_id, source_type: d.source_type || d.os_type || 'Unknown',
+          device_id: d.id || d.device_id || '', source_type: d.source_type || d.os_type || 'Unknown',
           ip_address: d.ip_address || d.hostname || '—',
           is_active: d.is_active ?? (d.status ? d.status !== 'OFFLINE' : false),
           last_seen: d.last_seen ?? d.last_seen_at ?? null, os_type: d.os_type || '—',
@@ -55,6 +68,7 @@ const DeviceBehavior = () => {
         currentDevices = SEED;
       }
       setDevices(currentDevices);
+      setNow(Date.now());
 
       // Validate saved filter against actual devices
       if (saved) {
@@ -75,10 +89,14 @@ const DeviceBehavior = () => {
     }).catch(() => { 
       if (isTest) setDevices(SEED); 
     });
-  }, []);
+  }, [isTest]);
 
   const toggle = (id: string) =>
-    setSelected(prev => { const s = new Set(prev); s.has(id) ? s.delete(id) : s.add(id); return s; });
+    setSelected(prev => {
+      const s = new Set(prev);
+      if (s.has(id)) s.delete(id); else s.add(id);
+      return s;
+    });
 
   const saveFilter = () => {
     const arr = [...selected];
@@ -129,8 +147,8 @@ const DeviceBehavior = () => {
     try {
       await deleteDevice(id);
       setDevices(prev => prev.filter(d => d.device_id !== id));
-    } catch (err: any) {
-      alert('Failed to delete device. ' + (err.response?.data?.detail || 'Error'));
+    } catch (err) {
+      alert('Failed to delete device. ' + (apiDetail(err) || 'Error'));
     }
   };
 
@@ -142,7 +160,7 @@ const DeviceBehavior = () => {
   const grouped = groups.slice(1).reduce((acc, g) => {
     acc[g] = devices.filter(d => osGroup(d.os_type) === g);
     return acc;
-  }, {} as Record<string, any[]>);
+  }, {} as Record<string, ViewDevice[]>);
 
   return (
     <div className="flex flex-col h-full space-y-5 overflow-y-auto pb-10 pr-2 custom-scrollbar">
@@ -181,7 +199,7 @@ const DeviceBehavior = () => {
         {groups.slice(1).map(g => {
           const cfg = OS_GROUPS[g];
           const cnt = grouped[g]?.length || 0;
-          const active = grouped[g]?.filter((d: any) => d.is_active).length || 0;
+          const active = grouped[g]?.filter((d) => d.is_active).length || 0;
           return (
             <button key={g} onClick={() => setActiveGroup(activeGroup === g ? 'All' : g)}
               className={`hud-panel p-4 text-left border-l-2 transition-colors ${activeGroup === g ? 'bg-[rgba(0,240,255,0.06)]' : ''}`}
@@ -207,14 +225,14 @@ const DeviceBehavior = () => {
         ))}
         <span className="flex-1"/>
         <button onClick={() => {
-          const allVisible = visible.map((d: any) => d.device_id);
+          const allVisible = visible.map((d) => d.device_id);
           const allSelected = allVisible.every(id => selected.has(id));
           const next = new Set(selected);
           if (allSelected) allVisible.forEach(id => next.delete(id));
           else allVisible.forEach(id => next.add(id));
           setSelected(next);
         }} className="text-xs font-mono px-3 py-1 border border-[rgba(0,240,255,0.3)] text-[var(--color-primary)] hover:bg-[rgba(0,240,255,0.06)] rounded transition-colors">
-          {visible.length > 0 && visible.every((d: any) => selected.has(d.device_id)) ? 'Deselect All' : 'Select All'}
+          {visible.length > 0 && visible.every((d) => selected.has(d.device_id)) ? 'Deselect All' : 'Select All'}
         </button>
         <span className="text-xs font-mono text-[var(--color-muted)] ml-2">{selected.size} selected</span>
         <button onClick={saveFilter}
@@ -230,7 +248,7 @@ const DeviceBehavior = () => {
           const cfg = OS_GROUPS[g] || OS_GROUPS.Other;
           const isSel = selected.has(d.device_id);
           const seenMs = d.last_seen ? new Date(/[zZ]|[+-]\d\d:?\d\d$/.test(d.last_seen) ? d.last_seen : `${String(d.last_seen).replace(' ', 'T')}Z`).getTime() : NaN;
-          const relSince = Math.max(0, Math.round((Date.now() - seenMs) / 1000));
+          const relSince = Math.max(0, Math.round((now - seenMs) / 1000));
           const lastSeenStr = Number.isNaN(seenMs) ? 'never' : relSince < 60 ? `${relSince}s ago` : relSince < 3600 ? `${Math.round(relSince/60)}m ago` : relSince < 172800 ? `${Math.round(relSince/3600)}h ago` : `${Math.round(relSince/86400)}d ago`;
 
           return (
@@ -289,7 +307,7 @@ const DeviceBehavior = () => {
             ].map(({ label, key, type, placeholder }) => (
               <div key={key}>
                 <label className="text-[10px] font-mono text-[var(--color-muted)] uppercase block mb-1">{label}</label>
-                <input type={type} value={(newForm as any)[key]} placeholder={placeholder}
+                <input type={type} value={newForm[key as keyof typeof newForm]} placeholder={placeholder}
                   onChange={e => setNewForm(f => ({ ...f, [key]: e.target.value }))}
                   className="w-full bg-[rgba(255,255,255,0.04)] border border-[rgba(0,240,255,0.2)] text-white text-xs font-mono px-3 py-2 focus:outline-none focus:border-[var(--color-primary)]"/>
               </div>

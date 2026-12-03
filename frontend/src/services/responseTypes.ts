@@ -53,3 +53,42 @@ export const errorDetail = (err: unknown): string => {
   }
   return err instanceof Error ? err.message : String(err);
 };
+
+/** One row of GET /api/dashboard/devices (fields vary by collector). */
+export interface DeviceRecord {
+  id?: string;
+  device_id?: string;
+  hostname?: string;
+  source_type?: string;
+  os_type?: string;
+  ip_address?: string;
+  is_active?: boolean;
+  status?: string;
+  last_seen?: string;
+  last_seen_at?: string;
+}
+
+/** One anomaly or incident row as the dashboard pages read it. */
+export interface DetectionRecord {
+  id?: string;
+  device_id?: string;
+  source_ip?: string;
+  severity?: string;
+  severity_label?: string;
+  severity_score?: number;
+  threat_type?: string;
+  attack_type?: string;
+  type?: string;
+  status?: string;
+  created_at?: string;
+}
+
+/** One row of GET /api/dashboard/events. */
+export interface EventRecord {
+  timestamp: string;
+  event_type?: string;
+  severity_label?: string;
+  source_ip?: string;
+  hostname?: string;
+  raw_message?: string;
+}
