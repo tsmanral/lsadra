@@ -5,10 +5,12 @@ import { subscribeAlerts, alertAsAnomaly } from '../services/alertStream';
 import type { AlertStreamStatus } from '../services/alertStream';
 import { ShieldAlert, Activity, Cpu, Crosshair, Zap, Globe, ChevronDown, Search } from 'lucide-react';
 import DataDrawer from '../components/DataDrawer'; import type { DrawerType } from '../components/DataDrawer';
+import type { IngestionHealth } from '../services/health';
+import type { DashboardKpis, DetectionRecord } from '../services/responseTypes';
 
 
 // ── KPI Tile ──────────────────────────────────────────────────────────────────
-const KpiTile: React.FC<{label:string;value:any;color?:string;sub?:string;onClick?:()=>void;pulse?:boolean}> = ({label,value,color='var(--color-primary)',sub,onClick,pulse}) => (
+const KpiTile: React.FC<{label:string;value:React.ReactNode;color?:string;sub?:string;onClick?:()=>void;pulse?:boolean}> = ({label,value,color='var(--color-primary)',sub,onClick,pulse}) => (
   <div onClick={onClick} className={`hud-panel p-4 ${onClick?'cursor-pointer hover:bg-[rgba(0,240,255,0.06)] transition-colors group':''} relative overflow-hidden`}>
     {pulse && <span className="absolute top-3 right-3 w-2 h-2 rounded-full bg-[#05FFA1] animate-pulse"/>}
     {onClick && <ChevronDown size={12} className="absolute bottom-3 right-3 text-[var(--color-muted)] group-hover:text-[var(--color-primary)] transition-colors"/>}
@@ -23,10 +25,10 @@ const CLOSED = ['RESOLVED', 'FALSE_POSITIVE'];
 
 const CommandCenter = () => {
   const navigate = useNavigate();
-  const [incidents, setIncidents] = useState<any[]>([]);
-  const [stats,     setStats]     = useState<any>({});
-  const [kpis,      setKpis]      = useState<any>({});
-  const [anomalies, setAnomalies] = useState<any[]>([]);
+  const [incidents, setIncidents] = useState<DetectionRecord[]>([]);
+  const [stats,     setStats]     = useState<Partial<IngestionHealth>>({});
+  const [kpis,      setKpis]      = useState<DashboardKpis>({});
+  const [anomalies, setAnomalies] = useState<DetectionRecord[]>([]);
   const [streamStatus, setStreamStatus] = useState<AlertStreamStatus>('connecting');
   const [drawer, setDrawer] = useState<{type: DrawerType, status?: string}|null>(null);
   const alive = useRef(true);
@@ -102,18 +104,18 @@ const CommandCenter = () => {
 
   const filteredIncidents = useMemo(() => {
     if (!deviceFilter || deviceFilter.size === 0) return incidents;
-    return incidents.filter(i => deviceFilter.has(i.device_id));
+    return incidents.filter(i => !!i.device_id && deviceFilter.has(i.device_id));
   }, [incidents, deviceFilter]);
 
   const filteredAnomalies = useMemo(() => {
     if (!deviceFilter || deviceFilter.size === 0) return anomalies;
-    return anomalies.filter(a => deviceFilter.has(a.device_id));
+    return anomalies.filter(a => !!a.device_id && deviceFilter.has(a.device_id));
   }, [anomalies, deviceFilter]);
 
   const filteredFeed = useMemo(() => filteredAnomalies.slice(0,14), [filteredAnomalies]);
 
-  const sevStyle = (s:string) => s==='CRITICAL'?'bg-[#FF4444] text-black font-bold':s==='HIGH'?'bg-[#FF8C00] text-black font-bold':'border border-[rgba(255,255,255,0.2)] text-[var(--color-muted)]';
-  const feedColor= (s:string) => s==='CRITICAL'?'text-[#FF4444]':s==='HIGH'?'text-[#FF8C00]':'text-[#FFD700]';
+  const sevStyle = (s?:string) => s==='CRITICAL'?'bg-[#FF4444] text-black font-bold':s==='HIGH'?'bg-[#FF8C00] text-black font-bold':'border border-[rgba(255,255,255,0.2)] text-[var(--color-muted)]';
+  const feedColor= (s?:string) => s==='CRITICAL'?'text-[#FF4444]':s==='HIGH'?'text-[#FF8C00]':'text-[#FFD700]';
 
   return (
     <div className="flex flex-col h-full space-y-5 overflow-y-auto pr-2 pb-10 custom-scrollbar">
@@ -169,7 +171,7 @@ const CommandCenter = () => {
                 <tbody className="text-sm font-mono text-gray-300">
                   {/* Critical & High with Playbooks */}
                   <tr className="bg-[rgba(255,68,68,0.08)] border-b border-[rgba(255,68,68,0.2)]"><td colSpan={7} className="py-2 px-2 text-[10px] font-bold text-[#FF4444] uppercase tracking-wider">High Priority — Action Required</td></tr>
-                  {filteredIncidents.filter(i => (i.severity_label==='CRITICAL'||i.severity_label==='HIGH') && !CLOSED.includes(i.status)).map(inc=>(
+                  {filteredIncidents.filter(i => (i.severity_label==='CRITICAL'||i.severity_label==='HIGH') && !CLOSED.includes(i.status ?? '')).map(inc=>(
                     <tr key={inc.id} onClick={()=>navigate(`/app/incident/${inc.id}`)} tabIndex={0} aria-label={`Open incident ${inc.id}`} onKeyDown={e=>{if(e.key==='Enter'){navigate(`/app/incident/${inc.id}`);}}}
                       className="border-b border-[rgba(255,68,68,0.1)] bg-[rgba(255,68,68,0.02)] hover:bg-[rgba(255,68,68,0.08)] cursor-pointer group transition-colors">
                       <td className="py-3 px-2 text-[var(--color-muted)] text-xs font-bold text-[#FF4444]">{inc.id}</td>
@@ -196,7 +198,7 @@ const CommandCenter = () => {
                   
                   {/* Other Open */}
                   <tr className="bg-[rgba(0,240,255,0.05)] border-b border-[rgba(0,240,255,0.1)]"><td colSpan={7} className="py-2 px-2 text-[10px] font-bold text-[var(--color-primary)] uppercase tracking-wider">Active Investigations</td></tr>
-                  {filteredIncidents.filter(i => !(i.severity_label==='CRITICAL'||i.severity_label==='HIGH') && !CLOSED.includes(i.status)).map(inc=>(
+                  {filteredIncidents.filter(i => !(i.severity_label==='CRITICAL'||i.severity_label==='HIGH') && !CLOSED.includes(i.status ?? '')).map(inc=>(
                     <tr key={inc.id} onClick={()=>navigate(`/app/incident/${inc.id}`)} tabIndex={0} aria-label={`Open incident ${inc.id}`} onKeyDown={e=>{if(e.key==='Enter'){navigate(`/app/incident/${inc.id}`);}}}
                       className="border-b border-[rgba(255,255,255,0.05)] hover:bg-[rgba(0,240,255,0.08)] cursor-pointer group transition-colors">
                       <td className="py-3 px-2 text-[var(--color-muted)] text-xs">{inc.id}</td>
@@ -223,7 +225,7 @@ const CommandCenter = () => {
                   
                   {/* Resolved */}
                   <tr className="bg-[rgba(5,255,161,0.05)] border-b border-[rgba(5,255,161,0.1)]"><td colSpan={7} className="py-2 px-2 text-[10px] font-bold text-[#05FFA1] uppercase tracking-wider">Resolved Incidents</td></tr>
-                  {filteredIncidents.filter(i => CLOSED.includes(i.status)).map(inc=>(
+                  {filteredIncidents.filter(i => CLOSED.includes(i.status ?? '')).map(inc=>(
                     <tr key={inc.id} onClick={()=>navigate(`/app/incident/${inc.id}`)} tabIndex={0} aria-label={`Open incident ${inc.id}`} onKeyDown={e=>{if(e.key==='Enter'){navigate(`/app/incident/${inc.id}`);}}}
                       className="border-b border-[rgba(5,255,161,0.05)] bg-[rgba(5,255,161,0.01)] hover:bg-[rgba(5,255,161,0.05)] cursor-pointer group transition-colors">
                       <td className="py-3 px-2 text-[var(--color-muted)] text-xs">{inc.id}</td>
