@@ -7,4 +7,4 @@ request (see release-please-config.json). Do not hard-code the version
 anywhere else.
 """
 
-__version__ = "6.0.0"
+__version__ = "6.1.0"
