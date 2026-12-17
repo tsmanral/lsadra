@@ -1,11 +1,13 @@
-import React, { useEffect, useState, useMemo, useRef } from 'react';
+import React, { useEffect, useState, useMemo } from 'react';
 import {
   AreaChart, Area, BarChart, Bar, LineChart, Line,
   PieChart, Pie, Cell, ScatterChart, Scatter,
   XAxis, YAxis, CartesianGrid, Tooltip, Legend,
   ResponsiveContainer, ZAxis
 } from 'recharts';
-import { getKpis, getAnomalies, getIncidents, exportReport, getIngestionStats, saveActiveDeviceFilter, isTestUser } from '../services/api';
+import type { PieLabelRenderProps } from 'recharts';
+import { getKpis, getAnomalies, getIncidents, exportReport, getIngestionStats, isTestUser } from '../services/api';
+import type { DetectionRecord } from '../services/responseTypes';
 import DataDrawer from '../components/DataDrawer'; import type { DrawerType } from '../components/DataDrawer';
 import {
   Activity, Database, TrendingUp, BarChart3,
@@ -34,8 +36,32 @@ const seed = (i: number, base: number, spread: number) => {
   return base + Math.abs(Math.sin(i * 31.7 + 5.9) * spread);
 };
 
+/** The 24h counters of GET /api/dashboard/kpis that this page reads. */
+interface Kpis {
+  total_events_24h?: number;
+  total_anomalies_24h?: number;
+  open_incidents?: number;
+  closed_incidents?: number;
+  active_devices?: number;
+}
+
+/** What a chart click hands back: the hovered series and the x-axis label. */
+interface ChartClick {
+  activePayload?: { name?: string; value?: unknown; payload?: { name?: string } }[];
+  activeLabel?: string | number;
+}
+
+/** One point of the anomaly scatter chart. */
+interface ScatterPoint {
+  severity?: string;
+  y?: number;
+  label?: string;
+}
+
+type DrillData = Record<string, unknown>;
+
 // ── Drilldown Modal ───────────────────────────────────────────────────────────
-const DrillModal: React.FC<{ data: any; onClose: () => void }> = ({ data, onClose }) => (
+const DrillModal: React.FC<{ data: DrillData; onClose: () => void }> = ({ data, onClose }) => (
   <div
     className="fixed inset-0 bg-black/70 z-50 flex justify-center items-center backdrop-blur-sm"
     onClick={onClose}
@@ -111,7 +137,7 @@ const Tile: React.FC<{ title: string; icon: React.ReactNode; children: React.Rea
 };
 
 // ── KPI card ──────────────────────────────────────────────────────────────────
-const KpiCard: React.FC<{ label: string; value: any; icon: React.ReactNode; detail: string; spark: number[] }> = ({
+const KpiCard: React.FC<{ label: string; value: React.ReactNode; icon: React.ReactNode; detail: string; spark: number[] }> = ({
   label, value, icon, detail, spark
 }) => {
   const [open, setOpen] = useState(false);
@@ -151,15 +177,21 @@ const KpiCard: React.FC<{ label: string; value: any; icon: React.ReactNode; deta
 };
 
 // ── Custom Tooltip ────────────────────────────────────────────────────────────
-const CT: React.FC<any> = ({ active, payload, label }) => {
+interface TooltipProps {
+  active?: boolean;
+  payload?: { name?: string; value?: unknown; color?: string }[];
+  label?: string | number;
+}
+
+const CT: React.FC<TooltipProps> = ({ active, payload, label }) => {
   if (!active || !payload?.length) return null;
   return (
     <div style={C.tooltip} className="p-3 text-xs font-mono">
       <p style={C.tooltipLabel} className="mb-2 font-bold">{label}</p>
-      {payload.map((p: any) => (
+      {payload.map(p => (
         <div key={p.name} style={{ color: p.color }} className="flex justify-between gap-6">
           <span>{p.name}</span>
-          <span className="font-bold">{typeof p.value === 'number' ? p.value.toLocaleString() : p.value}</span>
+          <span className="font-bold">{typeof p.value === 'number' ? p.value.toLocaleString() : String(p.value ?? '')}</span>
         </div>
       ))}
     </div>
@@ -168,20 +200,14 @@ const CT: React.FC<any> = ({ active, payload, label }) => {
 
 // ── Main Analytics ────────────────────────────────────────────────────────────
 const Analytics = () => {
-  const [anomalies, setAnomalies] = useState<any[]>([]);
-  const [incidents, setIncidents] = useState<any[]>([]);
-  const [kpis, setKpis]           = useState<any>({});
-  const [stats, setStats]         = useState<any>({});
+  const [anomalies, setAnomalies] = useState<DetectionRecord[]>([]);
+  const [incidents, setIncidents] = useState<DetectionRecord[]>([]);
+  const [kpis, setKpis]           = useState<Kpis>({});
+  const [stats, setStats]         = useState<{ events_per_second?: number | null }>({});
   const [severity, setSeverity]   = useState('ALL');
   const [range, setRange]         = useState('24h');
-  const [drill, setDrill]         = useState<any>(null);
+  const [drill, setDrill]         = useState<DrillData | null>(null);
   const [drawer, setDrawer]       = useState<{type: DrawerType, status?: string}|null>(null);
-  const [tempIds, setTempIds]     = useState<string[]>([]);
-
-  const applyFilter = () => {
-    saveActiveDeviceFilter(tempIds);
-    setDrawer(null);
-  };
 
   useEffect(() => {
     const load = async () => {
@@ -229,12 +255,11 @@ const Analytics = () => {
 
   // ── Incident timeline (24 hourly buckets) ──────────────────────────────────
   const incTimeline = useMemo(() => {
-    const isFiltered = deviceFilter && deviceFilter.size > 0;
     const isGlobalMock = !deviceFilter; // Only show global mock if user hasn't touched filter at all
     
     return Array.from({ length: 24 }, (_, i) => {
       const h = `${String(i).padStart(2, '0')}:00`;
-      const base = filteredIncidents.filter(x => new Date(x.created_at).getHours() === i);
+      const base = filteredIncidents.filter(x => new Date(x.created_at ?? '').getHours() === i);
       const hasReal = base.length > 0;
       
       return {
@@ -249,19 +274,22 @@ const Analytics = () => {
   // ── Event + Anomaly timeline ───────────────────────────────────────────────
   const evTimeline = useMemo(() => {
     const isGlobalMock = !deviceFilter;
-    const hasData = kpis && kpis.total_events_24h > 0;
+    const hasData = (kpis.total_events_24h ?? 0) > 0;
 
     return Array.from({ length: 24 }, (_, i) => ({
       time: `-${24 - i}h`,
-      Events:    hasData ? (kpis.total_events_24h / 24) : (isGlobalMock ? Math.round(seed(i, 1800, 3000)) : 0),
-      Anomalies: hasData ? (kpis.total_anomalies_24h / 24) : (isGlobalMock ? Math.round(seed(i + 7, 12, 55)) : 0),
+      Events:    hasData ? ((kpis.total_events_24h ?? 0) / 24) : (isGlobalMock ? Math.round(seed(i, 1800, 3000)) : 0),
+      Anomalies: hasData ? ((kpis.total_anomalies_24h ?? 0) / 24) : (isGlobalMock ? Math.round(seed(i + 7, 12, 55)) : 0),
     }));
   }, [kpis, deviceFilter]);
 
   // ── Severity pie ───────────────────────────────────────────────────────────
   const sevPie = useMemo(() => {
     const c = { CRITICAL: 0, HIGH: 0, MEDIUM: 0, LOW: 0 };
-    filteredAnomalies.forEach(a => { if (a.severity_label in c) (c as any)[a.severity_label]++; });
+    filteredAnomalies.forEach(a => {
+      const k = a.severity_label as keyof typeof c;
+      if (k in c) c[k]++;
+    });
     const isGlobalMock = !deviceFilter;
     
     if (Object.values(c).every(v => v === 0) && isGlobalMock) return [
@@ -319,7 +347,8 @@ const Analytics = () => {
     }
   };
 
-  const openDrill = (payload: any, extra: object) => {
+  const openDrill = (click: unknown, extra: object) => {
+    const payload = click as ChartClick | null;
     if (payload?.activePayload?.length) {
       const p = payload.activePayload[0];
       setDrill({ ...extra, value: p.value, name: p.name, time: payload.activeLabel });
@@ -327,7 +356,7 @@ const Analytics = () => {
   };
 
   // ── Pie label ─────────────────────────────────────────────────────────────
-  const PieLabel = ({ cx, cy, midAngle, innerRadius, outerRadius, name, percent }: any) => {
+  const PieLabel = ({ cx, cy, midAngle = 0, innerRadius, outerRadius, name, percent = 0 }: PieLabelRenderProps) => {
     const RADIAN = Math.PI / 180;
     const r  = innerRadius + (outerRadius - innerRadius) * 1.35;
     const x  = cx + r * Math.cos(-midAngle * RADIAN);
@@ -473,7 +502,10 @@ const Analytics = () => {
           <Tile title="Top Threat Types" icon={<BarChart3 size={15}/>} h={280}>
             <ResponsiveContainer width="100%" height="100%">
               <BarChart data={threats} layout="vertical" margin={{ top: 5, right: 20, left: 10, bottom: 5 }}
-                onClick={(p: any) => p?.activePayload && setDrill({ chart: 'Threat Type', name: p.activePayload[0]?.payload?.name, count: p.activePayload[0]?.value })}>
+                onClick={(click: unknown) => {
+                  const p = click as ChartClick | null;
+                  if (p?.activePayload) setDrill({ chart: 'Threat Type', name: p.activePayload[0]?.payload?.name, count: p.activePayload[0]?.value });
+                }}>
                 <CartesianGrid strokeDasharray="3 3" stroke={C.grid} horizontal={false}/>
                 <XAxis type="number" stroke="#555" tick={TICK_STYLE}/>
                 <YAxis type="category" dataKey="name" stroke="#555" tick={TICK_STYLE} width={160}/>
@@ -511,7 +543,10 @@ const Analytics = () => {
                     name={sev}
                     data={scatter.filter(d => d.severity === sev)}
                     fill={sev === 'CRITICAL' ? C.critical : sev === 'HIGH' ? C.high : sev === 'MEDIUM' ? C.medium : C.low}
-                    onClick={(d: any) => setDrill({ chart: 'Anomaly Scatter', severity: d.severity, score: d.y, label: d.label })}
+                    onClick={(point: unknown) => {
+                      const d = point as ScatterPoint;
+                      setDrill({ chart: 'Anomaly Scatter', severity: d.severity, score: d.y, label: d.label });
+                    }}
                   />
                 ))}
                 <Legend verticalAlign="bottom" height={28} wrapperStyle={{ fontSize: 11, fontFamily: 'monospace', paddingTop: 8 }}/>
