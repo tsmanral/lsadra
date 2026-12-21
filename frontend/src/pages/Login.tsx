@@ -4,6 +4,7 @@ import { isAxiosError } from 'axios';
 import { Shield } from 'lucide-react';
 import { createFirstAdmin, getSetupStatus, login, register, LoginError } from '../services/api';
 import { SETUP_TOKEN_KEY } from '../services/setupToken';
+import { apiDetail } from '../services/responseTypes';
 
 const Login = () => {
   const [username, setUsername] = useState('');
@@ -67,13 +68,13 @@ const Login = () => {
     e.preventDefault();
     try {
       await signIn();
-    } catch (err: any) {
+    } catch (err: unknown) {
       if (err instanceof LoginError && err.code === 'totp_required') {
         setNeedTotp(true);  // password accepted; ask for the authenticator code
         return;
       }
       setTotpCode('');
-      const msg = err?.message || err?.response?.data?.detail || 'Invalid credentials';
+      const msg = (err instanceof Error ? err.message : '') || apiDetail(err) || 'Invalid credentials';
       alert(`Login failed: ${msg}`);
     }
   };
@@ -87,9 +88,9 @@ const Login = () => {
     try {
       await register({ username, password });
       alert("Registration successful! You can now initialize (login).");
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.error('Registration failed', err);
-      alert(err.response?.data?.detail || "Registration failed. Username may be taken.");
+      alert(apiDetail(err) || "Registration failed. Username may be taken.");
     }
   };
 
