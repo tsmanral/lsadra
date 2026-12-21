@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { generateEventStream, getActiveDeviceFilter, getEvents, isTestUser } from '../services/api';
+import type { DetectionRecord, EventRecord } from '../services/responseTypes';
 import { X, Search, Download, Crosshair, ChevronDown } from 'lucide-react';
 
 export type DrawerType = 'events' | 'threats' | 'incidents' | 'anomalies';
@@ -16,12 +17,35 @@ const TITLES: Record<string, string> = {
 
 const PAGE_SIZE = 100;
 
+/** One row of the events table. */
+interface DrawerEvent {
+  timestamp: string;
+  severity: string;
+  type: string;
+  source_ip: string;
+  source: string;
+  detail: string;
+}
+
+const hoursFor = (time: string) =>
+  time === '1h' ? 1 : time === '6h' ? 6 : time === '7d' ? 168 : time === '30d' ? 720 : 24;
+
+/** Demo rows for the test user, limited to the chosen time range. */
+const buildTestEvents = (time: string, deviceFilter?: string[]): DrawerEvent[] => {
+  const hrs = hoursFor(time);
+  // Generate enough rows to fill up to 30d worth at ~4200 eps — use capped max for perf
+  const wantCount = Math.min(hrs * 3600 * 4200 / 8000, 50000); // scale but cap at 50k for browser
+  const stream: DrawerEvent[] = generateEventStream(Math.round(wantCount), deviceFilter);
+  const now = Date.now();
+  return stream.filter(e => (now - new Date(e.timestamp).getTime()) < hrs * 3600000);
+};
+
 interface Props {
   type: DrawerType;
   statusFilter?: string;
   onClose: () => void;
-  incidents?: any[];
-  anomalies?: any[];
+  incidents?: DetectionRecord[];
+  anomalies?: DetectionRecord[];
   /** pre-filtered time range label, e.g. "24h" */
   defaultTime?: string;
 }
@@ -35,37 +59,35 @@ const DataDrawer: React.FC<Props> = ({ type, statusFilter, onClose, incidents = 
   const [srcF,    setSrcF]    = useState('');
   const [typeF,   setTypeF]   = useState('All');
   const [page,    setPage]    = useState(1);
-  const [events,  setEvents]  = useState<any[]>([]);
-  const bodyRef = useRef<HTMLDivElement>(null);
+  const [events,  setEvents]  = useState<DrawerEvent[]>(() =>
+    isTestUser() ? buildTestEvents(defaultTime, getActiveDeviceFilter()) : []);
   const df = getActiveDeviceFilter();
+  const bodyRef = useRef<HTMLDivElement>(null);
 
   const title = statusFilter === 'RESOLVED' ? 'Closed Incidents' : statusFilter === 'OPEN' ? 'Open Incidents' : TITLES[type];
 
-  // Regenerate event stream whenever time filter changes; count driven by live counter
-  useEffect(() => {
-    const hrs = timeF === '1h' ? 1 : timeF === '6h' ? 6 : timeF === '7d' ? 168 : timeF === '30d' ? 720 : 24;
-    
-    if (isTest) {
-      // Generate enough rows to fill up to 30d worth at ~4200 eps — use capped max for perf
-      const wantCount = Math.min(hrs * 3600 * 4200 / 8000, 50000); // scale but cap at 50k for browser
-      const stream = generateEventStream(Math.round(wantCount), df);
-      setEvents(stream.filter(e => (Date.now() - new Date(e.timestamp).getTime()) < hrs * 3600000));
-    } else {
-      // Fetch real events for non-test users
-      getEvents(2000).then(res => {
-        if (Array.isArray(res?.data)) {
-          setEvents(res.data.map((e: any) => ({
-            timestamp: e.timestamp,
-            severity: e.severity_label || 'INFO',
-            type: e.event_type || 'Unknown',
-            source_ip: e.source_ip || '—',
-            source: e.hostname || '—',
-            detail: e.raw_message || '—'
-          })));
-        }
-      });
-    }
+  // A new time range regenerates the demo stream and goes back to page 1.
+  const changeTime = (time: string) => {
+    setTimeF(time);
     setPage(1);
+    if (isTest) setEvents(buildTestEvents(time, getActiveDeviceFilter()));
+  };
+
+  // Real users: fetch recent events from the API whenever the time range changes.
+  useEffect(() => {
+    if (isTest) return;
+    getEvents(2000).then(res => {
+      if (Array.isArray(res?.data)) {
+        setEvents(res.data.map((e: EventRecord) => ({
+          timestamp: e.timestamp,
+          severity: e.severity_label || 'INFO',
+          type: e.event_type || 'Unknown',
+          source_ip: e.source_ip || '—',
+          source: e.hostname || '—',
+          detail: e.raw_message || '—'
+        })));
+      }
+    });
   }, [timeF, isTest]);
 
   // Filtered rows for events
@@ -84,14 +106,16 @@ const DataDrawer: React.FC<Props> = ({ type, statusFilter, onClose, incidents = 
     (!search ||
       (r.threat_type || r.attack_type || '').toLowerCase().includes(search.toLowerCase()) ||
       (r.source_ip || '').includes(search) ||
-      (r.id || '').toLowerCase().includes(search.toLowerCase())
+      String(r.id ?? '').toLowerCase().includes(search.toLowerCase())
     )
   );
 
   const isEvents = type === 'events';
   const allRows  = isEvents ? filteredEvents : threatRows;
-  const pageRows = allRows.slice(0, page * PAGE_SIZE);
-  const hasMore  = pageRows.length < allRows.length;
+  const shown    = Math.min(allRows.length, page * PAGE_SIZE);
+  const eventPageRows  = filteredEvents.slice(0, shown);
+  const threatPageRows = threatRows.slice(0, shown);
+  const hasMore  = shown < allRows.length;
 
   const loadMore = useCallback(() => setPage(p => p + 1), []);
 
@@ -127,7 +151,7 @@ const DataDrawer: React.FC<Props> = ({ type, statusFilter, onClose, incidents = 
             <p className="text-xs font-mono text-[var(--color-muted)] mt-0.5">
               {allRows.length.toLocaleString()} records
               {df ? (df.length > 0 ? ` · Filter: ${df.join(', ')}` : ' · Filter: No Devices Selected (All Hidden)') : ''}
-              {' · '}Showing {pageRows.length.toLocaleString()} · infinite scroll
+              {' · '}Showing {shown.toLocaleString()} · infinite scroll
             </p>
           </div>
           <div className="flex items-center gap-3">
@@ -149,7 +173,7 @@ const DataDrawer: React.FC<Props> = ({ type, statusFilter, onClose, incidents = 
               className="w-full bg-[rgba(255,255,255,0.04)] border border-[rgba(0,240,255,0.2)] text-white text-xs font-mono pl-8 pr-3 py-2 focus:outline-none focus:border-[var(--color-primary)]"/>
           </div>
           {isEvents && (
-            <select value={timeF} onChange={e => setTimeF(e.target.value)}
+            <select value={timeF} onChange={e => changeTime(e.target.value)}
               className="bg-[rgba(255,255,255,0.04)] border border-[rgba(0,240,255,0.2)] text-white text-xs font-mono px-3 py-2 focus:outline-none">
               {['1h','6h','24h','7d','30d'].map(o => <option key={o} value={o}>{o}</option>)}
             </select>
@@ -180,7 +204,7 @@ const DataDrawer: React.FC<Props> = ({ type, statusFilter, onClose, incidents = 
                 </tr>
               </thead>
               <tbody>
-                {pageRows.map((r, i) => (
+                {eventPageRows.map((r, i) => (
                   <tr key={i} onClick={() => navigate(`/app/investigate?entity=${r.source_ip}`)}
                     className="border-b border-[rgba(255,255,255,0.03)] hover:bg-[rgba(0,240,255,0.04)] cursor-pointer transition-colors">
                     <td className="p-3 text-[var(--color-muted)] select-none">{(i + 1).toLocaleString()}</td>
@@ -199,7 +223,7 @@ const DataDrawer: React.FC<Props> = ({ type, statusFilter, onClose, incidents = 
                     <td colSpan={7} className="text-center py-4">
                       <button onClick={loadMore}
                         className="text-xs font-mono text-[var(--color-primary)] border border-[rgba(0,240,255,0.3)] px-6 py-2 hover:bg-[rgba(0,240,255,0.06)] transition-colors flex items-center gap-2 mx-auto">
-                        <ChevronDown size={13}/> Load more ({(allRows.length - pageRows.length).toLocaleString()} remaining)
+                        <ChevronDown size={13}/> Load more ({(allRows.length - shown).toLocaleString()} remaining)
                       </button>
                     </td>
                   </tr>
@@ -216,13 +240,13 @@ const DataDrawer: React.FC<Props> = ({ type, statusFilter, onClose, incidents = 
                 </tr>
               </thead>
               <tbody>
-                {pageRows.map((r, i) => (
+                {threatPageRows.map((r, i) => (
                   <tr key={i} onClick={() => navigate(`/app/investigate?entity=${r.source_ip || r.id}`)}
                     className="border-b border-[rgba(255,255,255,0.03)] hover:bg-[rgba(0,240,255,0.04)] cursor-pointer transition-colors">
                     <td className="p-3 text-[var(--color-muted)] select-none">{(i + 1).toLocaleString()}</td>
                     <td className="p-3 text-[var(--color-muted)]">{r.id}</td>
                     <td className="p-3">
-                      <span className="font-bold" style={{ color: SEV_COLORS[r.severity_label || r.severity] || '#aaa' }}>
+                      <span className="font-bold" style={{ color: SEV_COLORS[r.severity_label || r.severity || ''] || '#aaa' }}>
                         {r.severity_label || r.severity}
                       </span>
                     </td>
@@ -246,7 +270,7 @@ const DataDrawer: React.FC<Props> = ({ type, statusFilter, onClose, incidents = 
                     <td colSpan={8} className="text-center py-4">
                       <button onClick={loadMore}
                         className="text-xs font-mono text-[var(--color-primary)] border border-[rgba(0,240,255,0.3)] px-6 py-2 hover:bg-[rgba(0,240,255,0.06)] transition-colors flex items-center gap-2 mx-auto">
-                        <ChevronDown size={13}/> Load more ({(allRows.length - pageRows.length).toLocaleString()} remaining)
+                        <ChevronDown size={13}/> Load more ({(allRows.length - shown).toLocaleString()} remaining)
                       </button>
                     </td>
                   </tr>
@@ -258,7 +282,7 @@ const DataDrawer: React.FC<Props> = ({ type, statusFilter, onClose, incidents = 
 
         {/* Footer */}
         <div className="px-6 py-2 border-t border-[rgba(255,255,255,0.05)] text-[10px] font-mono text-[var(--color-muted)] shrink-0 flex justify-between">
-          <span>Showing {pageRows.length.toLocaleString()} / {allRows.length.toLocaleString()} records</span>
+          <span>Showing {shown.toLocaleString()} / {allRows.length.toLocaleString()} records</span>
           <span>Scroll to load more · Click row → Entity Investigation</span>
         </div>
       </div>
