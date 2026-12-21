@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { getDevices, getAnomalies, deleteDevice, updateDeviceStatus, getIngestionStats, isTestUser } from '../services/api';
+import { apiDetail, errorDetail, type DetectionRecord, type DeviceRecord } from '../services/responseTypes';
 import { Database, Plus, Trash2, Power, PowerOff, MonitorSmartphone } from 'lucide-react';
 
 const SEED_AGENTS = [
@@ -10,11 +11,20 @@ const SEED_AGENTS = [
   { id: 'AGT-WIN-02', type: 'Windows Event Log',  ip: '10.0.5.23',   status: 'OFFLINE',  lastSeen: '14h ago', os: 'Windows 10 Pro' },
 ];
 
+interface Agent {
+  id: string;
+  type: string;
+  ip: string;
+  status: string;
+  lastSeen: string;
+  os: string;
+}
+
 const Sources = () => {
   const navigate = useNavigate();
   const isTest = isTestUser();
   // IMPORTANT: For real users like demouser001, we start with an EMPTY list.
-  const [agents, setAgents] = useState<any[]>(isTest ? SEED_AGENTS : []);
+  const [agents, setAgents] = useState<Agent[]>(isTest ? SEED_AGENTS : []);
   const [anomCounts, setAnomCounts] = useState<Record<string, number>>({});
   const [confirmRemove, setConfirmRemove] = useState<string | null>(null);
   const [eps, setEps] = useState<number | null>(null);
@@ -22,7 +32,7 @@ const Sources = () => {
 
   useEffect(() => {
     getDevices().then(r => {
-      let data = r?.data || [];
+      let data: DeviceRecord[] = r?.data || [];
       if (isTest && data.length === 0) {
         data = [
           { id: '8a4be99a-200e-4511-a35c-264e0ce69aa8', source_type: 'Linux', ip_address: '192.168.1.45', os_type: 'Ubuntu 22.04', is_active: true, last_seen: new Date().toISOString() },
@@ -33,12 +43,12 @@ const Sources = () => {
       if (Array.isArray(data)) {
         // If it's a real user, always use the DB result even if it's 0 devices.
         if (data.length > 0 || !isTest) {
-          const mapped = data.map((d: any) => ({
-            id: d.device_id || d.id,
+          const mapped = data.map((d): Agent => ({
+            id: d.device_id || d.id || '',
             type: d.source_type || d.os_type || 'Unknown',
             ip: d.ip_address || d.hostname || '—',
             status: (d.is_active ?? (d.status ? d.status !== 'OFFLINE' : false)) ? 'ACTIVE' : 'OFFLINE',
-            lastSeen: (d.last_seen || d.last_seen_at) ? new Date(d.last_seen || d.last_seen_at).toLocaleString() : '—',
+            lastSeen: (d.last_seen || d.last_seen_at) ? new Date((d.last_seen || d.last_seen_at) as string).toLocaleString() : '—',
             os: d.os_type || '—',
           }));
           setAgents(mapped);
@@ -49,7 +59,7 @@ const Sources = () => {
     getAnomalies().then(r => {
       if (Array.isArray(r?.data)) {
         const counts: Record<string, number> = {};
-        r.data.forEach((a: any) => {
+        r.data.forEach((a: DetectionRecord) => {
           const dev = a.device_id;
           if (dev) counts[dev] = (counts[dev] || 0) + 1;
         });
@@ -70,8 +80,8 @@ const Sources = () => {
       await updateDeviceStatus(id, activate);
       setActionError(null);
       setAgents(prev => prev.map(a => (a.id === id ? { ...a, status: activate ? 'ACTIVE' : 'OFFLINE' } : a)));
-    } catch (err: any) {
-      setActionError(err?.response?.data?.detail || err?.message || 'Could not change the device status.');
+    } catch (err) {
+      setActionError(apiDetail(err) || (err instanceof Error ? err.message : '') || 'Could not change the device status.');
     }
   };
 
@@ -80,8 +90,8 @@ const Sources = () => {
       await deleteDevice(id);
       setAgents(prev => prev.filter(a => a.id !== id));
       setConfirmRemove(null);
-    } catch (err: any) {
-      const msg = err.response?.data?.detail || err.message || 'Server error';
+    } catch (err) {
+      const msg = errorDetail(err) || 'Server error';
       alert('Failed to delete device: ' + msg);
       setConfirmRemove(null);
     }
