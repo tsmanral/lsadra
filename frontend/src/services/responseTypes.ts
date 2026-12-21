@@ -70,17 +70,29 @@ export interface DeviceRecord {
 
 /** One anomaly or incident row as the dashboard pages read it. */
 export interface DetectionRecord {
-  id?: string;
+  /** Numeric from the API; null for a streamed alert with no stored anomaly. */
+  id?: string | number | null;
+  incident_id?: string | number | null;
+  playbook?: string | null;
   device_id?: string;
   source_ip?: string;
   severity?: string;
   severity_label?: string;
-  severity_score?: number;
+  severity_score?: number | null;
   threat_type?: string;
   attack_type?: string;
   type?: string;
   status?: string;
   created_at?: string;
+}
+
+/** GET /api/dashboard/kpis. */
+export interface DashboardKpis {
+  total_events_24h?: number;
+  total_anomalies_24h?: number;
+  open_incidents?: number;
+  closed_incidents?: number;
+  active_devices?: number;
 }
 
 /** One row of GET /api/dashboard/events. */

@@ -106,7 +106,7 @@ const DataDrawer: React.FC<Props> = ({ type, statusFilter, onClose, incidents = 
     (!search ||
       (r.threat_type || r.attack_type || '').toLowerCase().includes(search.toLowerCase()) ||
       (r.source_ip || '').includes(search) ||
-      (r.id || '').toLowerCase().includes(search.toLowerCase())
+      String(r.id ?? '').toLowerCase().includes(search.toLowerCase())
     )
   );
 
