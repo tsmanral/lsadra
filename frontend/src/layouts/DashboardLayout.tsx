@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { Outlet, Link, useLocation, useNavigate } from 'react-router-dom';
 import { Shield, Activity, Search, AlertOctagon, Settings, Database, LogOut, User, X, Eye, EyeOff, FileText } from 'lucide-react';
 import { exportReport, logout } from '../services/api';
+import { dataOf } from '../services/responseTypes';
 
 const DashboardLayout = () => {
   const location = useLocation();
@@ -45,7 +46,7 @@ const DashboardLayout = () => {
   const handleExport = async () => {
     try {
       const res = await exportReport();
-      const blob = (res as any).data;
+      const blob = dataOf<Blob>(res);
       if (!blob) throw new Error('No data');
       const isTxt = blob.type === 'text/plain';
       const url = window.URL.createObjectURL(blob);
