@@ -23,7 +23,7 @@ toml = { version = "0.9", default-features = false, features = ["std", "parse", 
 ureq = { version = "3", default-features = false, features = ["rustls"] }
 keyring = { version = "3.6", default-features = false }
 roxmltree = "0.21"
-windows-sys = "0.61"
+windows-sys = "0.101"
 tempfile = "3"
 jsonschema = { version = "0.64", default-features = false }
 
