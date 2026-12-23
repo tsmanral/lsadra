@@ -576,7 +576,8 @@ export const updateIncidentStatus = async (id: string | number, status: string, 
   return res;
 };
 
-export const register = async (credentials: any) => api.post('/api/auth/register', credentials);
+export const register = async (credentials: { username: string; password: string; email?: string; role?: string }) =>
+  api.post('/api/auth/register', credentials);
 
 export const getHealth = async () => api.get('/api/health');
 
@@ -639,7 +640,7 @@ export const getEvents = async (limit = 1000) => {
 
 export const getKpis = async () => {
   const deviceId = getActiveDeviceFilter();
-  let kpis: any = { total_events_24h: 0, total_anomalies_24h: 0, open_incidents: 0, closed_incidents: 0, active_devices: 0 };
+  let kpis: Record<string, unknown> = { total_events_24h: 0, total_anomalies_24h: 0, open_incidents: 0, closed_incidents: 0, active_devices: 0 };
 
   // 1. Try real API first
   try {
@@ -708,7 +709,7 @@ export const retrainModel = async () => {
     if (DEMO_MOCKS_ENABLED && isTest) {
       return new Promise(r => setTimeout(() => r({ data: { status: 'success', message: 'Model retraining started (Simulation)' } }), 1000));
     }
-    return { data: { status: 'error', message: (err as any).message || 'Offline' } };
+    return { data: { status: 'error', message: (err instanceof Error ? err.message : undefined) || 'Offline' } };
   }
 };
 export const runDrift = async () => {
@@ -723,7 +724,7 @@ export const runDrift = async () => {
     if (DEMO_MOCKS_ENABLED && isTest) {
       return new Promise(r => setTimeout(() => r({ data: { status: 'success', message: 'Drift detection completed (Simulation)' } }), 1000));
     }
-    return { data: { status: 'error', message: (err as any).message || 'Offline' } };
+    return { data: { status: 'error', message: (err instanceof Error ? err.message : undefined) || 'Offline' } };
   }
 };
 export const getModelRegistry = async () => {
@@ -743,7 +744,7 @@ export const getModelRegistry = async () => {
 export const getDrift = async () => {
   try { return await api.get('/api/dashboard/drift'); } catch { return { data: {} }; }
 };
-export const getEntityTimeline = async (params: any) => api.get('/api/entity-timeline', { params });
+export const getEntityTimeline = async (params: Record<string, unknown>) => api.get('/api/entity-timeline', { params });
 export const getUsers = async () => {
   try { return await api.get('/api/dashboard/users'); } catch { return { data: [] }; }
 };
