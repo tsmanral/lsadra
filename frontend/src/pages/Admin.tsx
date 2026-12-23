@@ -169,7 +169,7 @@ const Admin = () => {
           return { data: { events: kpis.total_events_24h.toLocaleString(), anomalies: kpis.total_anomalies_24h } };
         },
         warnDetail: 'KPI tile data missing — Command Center and Analytics top cards will show 0.',
-        warnFix: 'Check getKpis() mock path in api.ts. Ensure getMockData calls tickLive() for /api/dashboard/kpis.',
+        warnFix: 'Check getKpis() and its demo fallback path in api.ts.',
       },
       {
         name: 'Device Filter (localStorage)',

@@ -64,16 +64,8 @@ export const createFirstAdmin = (body: { setup_token: string; username: string; 
   api.post('/api/setup/admin', body);
 
 // ── Live simulation counters ──────────────────────────────────────────────────
-let _liveEventCount = 1543290;
-let _liveAnomCount = 342;
-let _lastTick = Date.now();
-
-const tickLive = () => {
-  const elapsedSec = (Date.now() - _lastTick) / 1000;
-  _lastTick = Date.now();
-  _liveEventCount += Math.round(elapsedSec * (4200 + Math.random() * 100));
-  if (Math.random() < 0.3) _liveAnomCount += Math.round(Math.random() * 3);
-};
+const _liveEventCount = 1543290;
+const _liveAnomCount = 342;
 
 export const getLiveStats = () => ({ events: _liveEventCount, anomalies: _liveAnomCount });
 
@@ -282,8 +274,6 @@ const getIncidentStatus = (id: string, fallback: string) => {
 // Mock data generator for testuser
 // --- GLOBAL TICK ENGINE FOR DEMO DYNAMICS ---
 let _liveTotalEvents = 5340234;
-let _liveAnomalies = 854;
-let _liveIncidents = 42;
 
 // Live buffer of anomalies that grows over time
 let _anomalyBuffer: any[] = [
@@ -317,7 +307,6 @@ setInterval(() => {
     playbook: 'BRUTE_FORCE_RESPONSE'
   };
   _anomalyBuffer = [newAnom, ..._anomalyBuffer].slice(0, 50);
-  _liveAnomalies += 1;
 }, 5000);
 
 const getMockData = (endpoint: string): any => {
@@ -471,7 +460,7 @@ const getMockData = (endpoint: string): any => {
   if (endpoint.includes('/api/entity/')) {
     const id = endpoint.split('/').pop() || '';
     const decoded = decodeURIComponent(id);
-    let entity = MOCK_ENTITIES[id] || MOCK_ENTITIES[decoded];
+    const entity = MOCK_ENTITIES[id] || MOCK_ENTITIES[decoded];
     if (entity) {
       const status = getIncidentStatus(entity.entity, entity.status || 'OPEN');
       return { data: { ...entity, status } };
@@ -634,7 +623,7 @@ export const getAnomalies = async () => {
   try {
     const res = await api.get(`/api/dashboard/anomalies${deviceId ? `?device_id=${deviceId}` : ''}`);
     if (res.data?.length > 0) return res;
-  } catch { }
+  } catch { /* API unreachable: fall through to the demo fallback or an empty list */ }
 
   // 2. Fallback to mock ONLY for testuser
   if (DEMO_MOCKS_ENABLED && isTestUser()) {
@@ -656,7 +645,7 @@ export const getKpis = async () => {
   try {
     const res = await api.get(`/api/dashboard/kpis${deviceId ? `?device_id=${deviceId}` : ''}`);
     if (res.data) kpis = { ...res.data };
-  } catch (err) { }
+  } catch { /* API unreachable: keep the zero KPIs (or demo values below) */ }
 
   // 4. Fallback to mock ONLY for testuser if real counts are zero
   if (DEMO_MOCKS_ENABLED && isTestUser() && kpis.total_events_24h === 0) {
@@ -684,7 +673,7 @@ export const getMetrics = async () => {
   try {
     const res = await api.get(`/api/dashboard/metrics?start=${start}&end=${end}`);
     if (res.data?.length > 0) return res;
-  } catch { }
+  } catch { /* API unreachable: fall through to the demo fallback or an empty list */ }
 
   // 2. Mock fallback for testuser
   if (DEMO_MOCKS_ENABLED && isTestUser()) {
@@ -707,7 +696,6 @@ export const updateDeviceStatus = async (id: string, active: boolean) => {
   return api.post(`/api/dashboard/devices/${id}/status?active=${active}`);
 };
 export const retrainModel = async () => {
-  const isAdmin = localStorage.getItem('sentinel_role') === 'ADMIN';
   const isTest = isTestUser();
 
   try {
@@ -724,7 +712,6 @@ export const retrainModel = async () => {
   }
 };
 export const runDrift = async () => {
-  const isAdmin = localStorage.getItem('sentinel_role') === 'ADMIN';
   const isTest = isTestUser();
 
   try {
@@ -768,7 +755,6 @@ export const updateUserPassword = async (user_id: string, password: string) => {
 };
 
 export const getStats = async () => {
-  const isAdmin = localStorage.getItem('sentinel_role') === 'ADMIN';
   if (DEMO_MOCKS_ENABLED && isTestUser()) {
     const res = await api.get('/api/dashboard/stats').catch(() => null);
     if (res?.data && Object.keys(res.data).length > 0) return res;
