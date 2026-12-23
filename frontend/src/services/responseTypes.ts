@@ -84,6 +84,7 @@ export interface DetectionRecord {
   type?: string;
   status?: string;
   created_at?: string;
+  narrative?: string | null;
 }
 
 /** GET /api/dashboard/kpis. */

@@ -3,12 +3,13 @@ import { Play, Pause } from 'lucide-react';
 import { getAnomalies, getIngestionStats, isTestUser } from '../services/api';
 import { subscribeAlerts, alertAsAnomaly, type AlertStreamStatus } from '../services/alertStream';
 import Markdown from '../components/Markdown';
+import type { DetectionRecord } from '../services/responseTypes';
 
 import { useNavigate } from 'react-router-dom';
 
 const LiveStream = () => {
   const [isPaused, setIsPaused] = useState(false);
-  const [events, setEvents] = useState<any[]>([]);
+  const [events, setEvents] = useState<DetectionRecord[]>([]);
   const [eps, setEps] = useState<number | null>(null);
   const [streamStatus, setStreamStatus] = useState<AlertStreamStatus>('connecting');
   const navigate = useNavigate();
@@ -135,7 +136,7 @@ const LiveStream = () => {
                 style={{ animationDelay: `${idx * 50}ms` }}
               >
                 <div className="w-24 font-mono text-xs text-[var(--color-muted)]">
-                  {new Date(evt.created_at || Date.now()).toLocaleTimeString('en-GB', { hour12: false })}
+                  {evt.created_at ? new Date(evt.created_at).toLocaleTimeString('en-GB', { hour12: false }) : '--:--:--'}
                 </div>
                 
                 <div className="w-48">
