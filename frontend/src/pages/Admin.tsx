@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { Server, Activity, Shield, Users, Database, FlaskConical, Key, CheckCircle, XCircle, AlertTriangle } from 'lucide-react';
-import { getUsers, updateUserRole, updateUserPassword, getStats, register, getHealth, getIncidents, getAnomalies, getKpis, getModelRegistry, retrainModel, getEntity } from '../services/api';
+import { API_BASE_URL, getUsers, updateUserRole, updateUserPassword, getStats, register, getHealth, getIncidents, getAnomalies, getKpis, getModelRegistry, retrainModel, getEntity } from '../services/api';
 import { apiDetail, dataOf, type ActionResult, type ModelRecord } from '../services/responseTypes';
 
 interface UserRow {
@@ -123,9 +123,9 @@ const Admin = () => {
         name: 'Backend Reachability',
         category: 'Infrastructure',
         fn: () => getHealth(),
-        warnDetail: 'FastAPI backend at http://localhost:8000 is unreachable.',
-        warnImpact: 'All live API calls will fail. Dashboard is running in Mock/Demo mode.',
-        warnFix: '1. Run: cd lsadra && python main.py\n2. Ensure port 8000 is not blocked\n3. Check .env for correct HOST/PORT settings',
+        warnDetail: `FastAPI backend at ${API_BASE_URL} is unreachable.`,
+        warnImpact: 'All live API calls will fail until the backend is running and reachable.',
+        warnFix: `1. Start the API: python -m lsadra.serve\n2. Verify ${API_BASE_URL}/api/health responds\n3. Add this dashboard origin to LSADRA_CORS_ORIGINS if cross-origin requests are blocked`,
       },
       {
         name: 'LocalStorage RBAC',
