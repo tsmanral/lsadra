@@ -1,5 +1,25 @@
 # Changelog
 
+## [6.1.0](https://github.com/tsmanral/lsadra/compare/v6.0.0...v6.1.0) (2026-12-23)
+
+
+### Features
+
+* **dashboard:** read the API address from VITE_API_BASE_URL ([090ab61](https://github.com/tsmanral/lsadra/commit/090ab61eacb2869947b5e7309a8978c793ec2d7c)), refs [#109](https://github.com/tsmanral/lsadra/issues/109)
+* **desktop:** first-run admin setup in the app ([#184](https://github.com/tsmanral/lsadra/issues/184)) ([ed062c6](https://github.com/tsmanral/lsadra/commit/ed062c6b6b490ed1b1adcc67bd05670ce10d3193))
+* **desktop:** run an installed lsadra-server with a per-user data folder ([ebf6731](https://github.com/tsmanral/lsadra/commit/ebf6731522ca56bb7811127071db8282cdb92443))
+* **desktop:** ship a self-contained lsadra-server in the installers ([#183](https://github.com/tsmanral/lsadra/issues/183)) ([520b2a0](https://github.com/tsmanral/lsadra/commit/520b2a0fe48a4dc9ac246f824f7abaf0fb12026d))
+
+
+### Bug Fixes
+
+* **deps:** bump transitive cross-spawn in frontend lockfile ([2394d7c](https://github.com/tsmanral/lsadra/commit/2394d7c132566d385d9d2c609b5faa1c3b205968))
+* **detection:** ship the canary corpus inside the package ([51be8a3](https://github.com/tsmanral/lsadra/commit/51be8a31436c224f242dc9a0f5d12ed55adf750b))
+* **security:** escape device values in logs and keep the simulator key off disk ([fd672cd](https://github.com/tsmanral/lsadra/commit/fd672cd927e65136a78760cdd5ad6c1995192977))
+* **security:** escape the device id in the raw ingest log line ([00ffd6c](https://github.com/tsmanral/lsadra/commit/00ffd6cb841126f32a0cd6223572a59a5e0e54a7))
+* **security:** flatten ingest source counts before escaping them for the log ([ededd6c](https://github.com/tsmanral/lsadra/commit/ededd6cc97fab1539036f910979660b995896457))
+* **security:** keep the device-derived source breakdown out of the ingest log ([05fe5fd](https://github.com/tsmanral/lsadra/commit/05fe5fd19d4fd55c492668537d4db4d45381d94b))
+
 ## [6.0.0](https://github.com/tsmanral/lsadra/compare/v5.0.0...v6.0.0) (2026-11-20)
 
 
