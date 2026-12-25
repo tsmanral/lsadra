@@ -1,5 +1,12 @@
 # Changelog
 
+## [6.1.1](https://github.com/tsmanral/lsadra/compare/v6.1.0...v6.1.1) (2026-12-25)
+
+
+### Bug Fixes
+
+* **dashboard:** update Admin Backend Reachability hint to use API_BASE_URL ([#256](https://github.com/tsmanral/lsadra/issues/256)) ([0456b6e](https://github.com/tsmanral/lsadra/commit/0456b6e1eb605379ff1f1f0cb1c83158d284ff44))
+
 ## [6.1.0](https://github.com/tsmanral/lsadra/compare/v6.0.0...v6.1.0) (2026-12-23)
 
 
