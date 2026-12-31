@@ -72,9 +72,30 @@ export const getLiveStats = () => ({ events: _liveEventCount, anomalies: _liveAn
 const EVENT_TYPES = ['Failed Login', 'Port Scan', 'Lateral Movement', 'Data Exfil', 'Privilege Escalation', 'Malware C2', 'Brute Force', 'Policy Violation', 'DNS Tunneling', 'Ransomware Beacon', 'Outbound 443', 'SMB Traversal', 'SQL Injection', 'ARP Spoof', 'Token Hijack'];
 const SEVERITIES = ['CRITICAL', 'HIGH', 'HIGH', 'MEDIUM', 'MEDIUM', 'MEDIUM', 'LOW', 'LOW'];
 
-export const generateEventStream = (count = 200, deviceFilter?: string[]): any[] => {
+export type DemoEvent = {
+  id: number;
+  timestamp: string;
+  event_type: string;
+  severity: string;
+  host: string;
+  source_ip: string;
+  raw_message: string;
+  status: string;
+};
+
+export type DemoAnomaly = {
+  id: number;
+  device_id: string;
+  threat_type: string;
+  severity_label: string;
+  created_at: string;
+  narrative: string;
+  playbook: string;
+};
+
+export const generateEventStream = (count = 200, deviceFilter?: string[]): DemoEvent[] => {
   if (!DEMO_MOCKS_ENABLED || !isTestUser()) return [];
-  const rows: any[] = [];
+  const rows: DemoEvent[] = [];
   for (let i = 0; i < count; i++) {
     const sev = SEVERITIES[Math.floor(Math.random() * SEVERITIES.length)];
     const type = EVENT_TYPES[Math.floor(Math.random() * EVENT_TYPES.length)];
@@ -276,7 +297,7 @@ const getIncidentStatus = (id: string, fallback: string) => {
 let _liveTotalEvents = 5340234;
 
 // Live buffer of anomalies that grows over time
-let _anomalyBuffer: any[] = [
+let _anomalyBuffer: DemoAnomaly[] = [
   { id: 101, device_id: '8a4be99a-200e-4511-a35c-264e0ce69aa8', threat_type: 'SSH_BRUTE_FORCE', severity_label: 'HIGH', created_at: new Date(Date.now() - 3600000).toISOString(), narrative: '150+ failed logins from unique IP 185.x.x.x', playbook: 'BRUTE_FORCE_RESPONSE' },
   { id: 102, device_id: 'b997415c-9653-4f45-87bf-f4a84d936f76', threat_type: 'RANSOMWARE_INDICATOR', severity_label: 'CRITICAL', created_at: new Date(Date.now() - 1800000).toISOString(), narrative: 'Mass file modification in system32 detected', playbook: 'RANSOMWARE_RESPONSE' },
   { id: 103, device_id: 'net-edge-001', threat_type: 'LATERAL_MOVEMENT', severity_label: 'HIGH', created_at: new Date(Date.now() - 900000).toISOString(), narrative: 'Internal port scanning detected from host', playbook: 'LATERAL_MOVEMENT_RESPONSE' },
@@ -314,7 +335,7 @@ const getMockData = (endpoint: string): any => {
   const filterIds = getActiveDeviceFilter() || [];
 
   const statusStore = JSON.parse(localStorage.getItem(INCIDENT_STATUS_KEY) || '{}');
-  const filterByDevice = (items: any[]) => {
+  const filterByDevice = <T extends { device_id: string }>(items: T[]) => {
     if (filterIds.length === 0) return []; // STRICT: Return nothing if no devices selected
     return items.filter(i => filterIds.includes(i.device_id));
   };
