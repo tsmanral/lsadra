@@ -35,7 +35,14 @@ const buildTestEvents = (time: string, deviceFilter?: string[]): DrawerEvent[] =
   const hrs = hoursFor(time);
   // Generate enough rows to fill up to 30d worth at ~4200 eps — use capped max for perf
   const wantCount = Math.min(hrs * 3600 * 4200 / 8000, 50000); // scale but cap at 50k for browser
-  const stream: DrawerEvent[] = generateEventStream(Math.round(wantCount), deviceFilter);
+  const stream: DrawerEvent[] = generateEventStream(Math.round(wantCount), deviceFilter).map(e => ({
+    timestamp: e.timestamp,
+    severity: e.severity,
+    type: e.event_type,
+    source_ip: e.source_ip,
+    source: e.host,
+    detail: e.raw_message,
+  }));
   const now = Date.now();
   return stream.filter(e => (now - new Date(e.timestamp).getTime()) < hrs * 3600000);
 };
